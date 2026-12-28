@@ -10,14 +10,41 @@
   const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const ms = (n, c = '') => `<span class="ms${c ? ' ' + c : ''}" aria-hidden="true">${n}</span>`;
 
+  /* [NUEVO] Detección de tipo de dispositivo por SO:
+     - TV (Android TV, webOS, Tizen, Fire TV, etc.) → NO móvil
+     - Móvil/Tablet (Android, iOS/iPadOS) → SÍ móvil (scroll nativo en rows)
+     - PC (Windows, macOS, Linux) → NO móvil
+  */
+  function detectarDispositivo() {
+    const ua = navigator.userAgent || '';
+    // 1) TV primero (excluido de móvil)
+    if (/SmartTV|Tizen|Web0S|WebOS|NetCast|AppleTV|GoogleTV|AFT[A-Z0-9]|BRAVIA|HbbTV|POV_TV|Philips|Opera TV|CrKey|FireTV|Android TV/i.test(ua)) {
+      return 'tv';
+    }
+    // 2) Móvil / tablet por SO
+    if (/Android/i.test(ua)) return 'android';
+    if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
+    // iPadOS 13+ puede reportarse como Macintosh con touch
+    if (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1) return 'ios';
+    // 3) PC por SO
+    if (/Windows/i.test(ua)) return 'windows';
+    if (/Macintosh|Mac OS X/i.test(ua)) return 'macos';
+    if (/Linux/i.test(ua)) return 'linux';
+    // Fallback
+    return 'other';
+  }
+  const DISPOSITIVO = detectarDispositivo();
+  // Modo móvil = scroll vertical nativo en .rows (Android, iOS)
+  const esMovil = () => DISPOSITIVO === 'android' || DISPOSITIVO === 'ios';
+  // (dejamos acceso para depurar)
+  window.__CINEMA_DISPOSITIVO__ = DISPOSITIVO;
+
   const S = {
     items: new Map(), byEntry: new Map(), catalog: { hero: [], rows: [] }, ov: {}, top10: new Set(),
     list: jget('cv_list', []), last: jget('cv_last', {}), seed: (Math.random() * 4294967296) >>> 0, n: 1, wx: 0,
     synced: false, syncing: false, bg: false, phase2: false, lq: '', seasonOf: {}, snap: {}, tok: 0, scroll: {}, focus: {}, heroId: null, key: '', nav: '',
     expanded: false, row: 0, wt: 0, modes: {}, season: 1, q: '', genre: '', detailId: '',
-    // [PUNTO 8] Próximamente (aislado)
     proximamente: { title: 'Próximamente', items: [] }, proximamenteIds: new Set(),
-    // [PUNTO 11] Mapa de renombrado de categorías
     categoryMap: {}
   };
   const view = $('#view');
@@ -38,7 +65,6 @@
   /* ---------- Datos ---------- */
   function fmtRun(m) { const h = Math.floor(m / 60), r = m % 60; return h ? `${h}h ${r}m` : `${r}m`; }
   function badgeOf(it) {
-	 // [FIX] Badge forzado para ítems del TOP 10 (solo pelis/series → "Destacado")
     if (it._top10Badge) return it._top10Badge;
     if (it.type === 'channel') return ('badge' in it.ov && it.ov.badge !== null) ? it.ov.badge : 'En vivo';
     if ('badge' in it.ov && it.ov.badge !== null) return it.ov.badge;
@@ -53,7 +79,6 @@
     return '';
   }
   const isTop10 = it => ('top10' in it.ov && it.ov.top10 !== null) ? !!it.ov.top10 : S.top10.has(it.id);
-  // Flag "exclusive" para canales (manual). Puede venir en el propio objeto (channelItems) o en overrides.
   function isExclusive(it) {
     if (it.type !== 'channel') return false;
     if (it.ov && 'exclusive' in it.ov && it.ov.exclusive !== null) return !!it.ov.exclusive;
@@ -70,7 +95,6 @@
     S.phase2 = !!(await DB.get('phase2'));
     S.items = new Map(); S.byEntry = new Map();
     arr.forEach(raw => { const e = TMDB.effective(raw, S.ov); S.items.set(e.id, e); S.byEntry.set(e.entryKey, e); });
-    // [PUNTO 8] IDs de Próximamente: se excluyen del pool normal
     S.proximamenteIds = new Set();
     (S.proximamente.items || []).forEach(en => { const it = S.byEntry.get(en.entryKey); if (it) S.proximamenteIds.add(it.id); });
     S.top10 = new Set();
@@ -97,24 +121,20 @@
     return rawTitle;
   }
 
-  /* [PUNTOS 6, 7, 9, 13] Categorías automáticas de películas y series */
   function autoRowsFor(type) {
     const base = visible().filter(x => x.type === type);
     if (!base.length) return [];
     const rows = [];
     const used = new Set();
-
     const estCandidates = base.filter(x => labelOf(x));
     const estPicked = shuffle(estCandidates, type + ':estrenos').slice(0, C.ROW_LIMIT);
     estPicked.forEach(x => used.add(x.id));
     if (estPicked.length) rows.push({ title: C.ESTRENOS_TITLE || 'Estrenos imperdibles', items: estPicked });
-
     const allTitle = type === 'tv' ? (C.ALL_SERIES_TITLE || 'Lo último en series') : (C.ALL_MOVIES_TITLE || 'Lo último en películas');
     const lastCandidates = base.filter(x => !used.has(x.id)).sort(byDate).slice(0, C.ROW_LIMIT);
     const lastPicked = shuffle(lastCandidates, type + ':ultimo');
     lastPicked.forEach(x => used.add(x.id));
     rows.push({ title: allTitle, items: lastPicked, isLatest: true });
-
     const topCandidates = base
       .filter(x => x.vote >= C.TOP_MIN_VOTE && !used.has(x.id))
       .sort((a, b) => b.vote - a.vote)
@@ -122,7 +142,6 @@
     const topPicked = shuffle(topCandidates, type + ':top');
     topPicked.forEach(x => used.add(x.id));
     if (topPicked.length) rows.push({ title: C.TOP_TITLE || 'Mejor puntuados', items: topPicked, poster: true });
-
     const map = new Map();
     base.forEach(x => x.genres.forEach(g => { if (!map.has(g)) map.set(g, []); map.get(g).push(x); }));
     const genreRows = [...map].filter(([, a]) => a.length >= 2)
@@ -133,7 +152,6 @@
       picked.forEach(x => used.add(x.id));
       if (picked.length) rows.push({ title: mapCategoryTitle(type, g), items: picked, rawTitle: g });
     });
-
     return rows;
   }
 
@@ -160,8 +178,7 @@
     return null;
   }
 
-  /* ---------- Piezas ---------- */
-    function card(it, row, opts = {}) {
+  function card(it, row, opts = {}) {
     const b = badgeOf(it);
     const t10 = (it._top10 === true) || (row && row.top10 && it.ov.top10 !== false);
     const lazy = opts.lazy ? ' loading="lazy"' : '';
@@ -315,20 +332,13 @@
     if ($('.hero-info')) { showSlide(S.si); startRot(); }
   }
 
-  /* ==========================================================
-     [TOP 10 / CANALES IMPERDIBLES / CANALES EXCLUSIVOS]
-     ========================================================== */
-
-  /* Lista de canales exclusivos (manual: flag exclusive) */
   function exclusiveChannels() {
     return visible().filter(x => x.type === 'channel' && isExclusive(x)).sort(byDate);
   }
-  /* Lista de canales NO exclusivos (para imperdibles y categorías manuales) */
   function nonExclusiveChannels() {
     return visible().filter(x => x.type === 'channel' && !isExclusive(x)).sort(byDate);
   }
 
-  /* Reparte "total" en cuotas según porcentajes (arr redondeado, resto al primero). */
   function quota(total, ratios) {
     const keys = Object.keys(ratios);
     const out = {}; let sum = 0;
@@ -338,21 +348,12 @@
     return out;
   }
 
-    /* ==========================================================
-     [NUEVO] TOP 10 del Home:
-       50% pelis / 30% series / 20% canales (con máx 10% exclusivos).
-       Compensación: lo que falte → películas.
-       Badge "Destacado" en pelis/series; canales mantienen "En vivo".
-       Todos los ítems llevan top10: true para mostrar el chip.
-  ========================================================== */
   function buildTop10(usedHome) {
     const total = C.ROW_LIMIT;
     const ratios = C.TOP10_RATIO || { movie: 50, tv: 30, channel: 20 };
     const q = quota(total, ratios);
     const capExcl = Math.floor(total * (C.TOP10_EXCLUSIVE_CAP || 10) / 100);
-
     const used = new Set(usedHome);
-
     function poolFor(type) {
       const base = visible().filter(x => x.type === type && !used.has(x.id));
       const est = base.filter(x => labelOf(x));
@@ -363,10 +364,8 @@
     const poolTv = poolFor('tv');
     const poolExcl = shuffle(exclusiveChannels().filter(x => !used.has(x.id)), 'top10:excl');
     const poolImpe = shuffle(nonExclusiveChannels().filter(x => !used.has(x.id)), 'top10:impe');
-
     let needM = q.movie, needT = q.tv, needC = q.channel;
     let takeExcl = 0, takeImpe = 0;
-
     if (needC > 0) {
       takeExcl = Math.min(needC, capExcl, poolExcl.length);
       takeImpe = Math.min(needC - takeExcl, poolImpe.length);
@@ -374,7 +373,6 @@
       needC = 0;
     }
     const chPicked = [...poolExcl.slice(0, takeExcl), ...poolImpe.slice(0, takeImpe)];
-
     const mPicked = poolMovie.slice(0, needM);
     let faltaM = needM - mPicked.length;
     const tPicked = poolTv.slice(0, needT + faltaM);
@@ -383,58 +381,31 @@
       const extra = poolMovie.slice(mPicked.length, mPicked.length + faltaT);
       mPicked.push(...extra);
     }
-
     const all = [...mPicked, ...tPicked, ...chPicked].filter(Boolean);
     const seen = new Set();
     const uniq = [];
     all.forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); uniq.push(x); } });
     const finalList = shuffle(uniq, 'top10:final').slice(0, total);
-
-    // [FIX] Marcar cada ítem:
-    //  - Pelis/series: badge "Destacado" + top10:true
-    //  - Canales: mantienen su badge (En vivo) + top10:true
     finalList.forEach(x => {
       usedHome.add(x.id);
-      if (x.type !== 'channel') {
-        // Forzamos el badge "Destacado" SOLO en el contexto del TOP 10.
-        // Lo guardamos en un flag temporal en el objeto (se respeta en card()).
-        x._top10Badge = 'Destacado';
-      }
+      if (x.type !== 'channel') x._top10Badge = 'Destacado';
       x._top10 = true;
-	  x._inHomeTop10 = true;
+      x._inHomeTop10 = true;
     });
-
     return finalList;
   }
 
-  /* ==========================================================
-     HOME ROWS: TOP 10 → Próximamente → filas manuales (con pool Home)
-  ========================================================== */
   function homeRows() {
     const rows = [];
-    const usedHome = new Set();   // pool exclusivo del Home (TOP 10 + Próximamente + manuales)
-
-    // 1) TOP 10 (solo si hay ítems)
+    const usedHome = new Set();
     const top10 = buildTop10(usedHome);
-    if (top10.length) rows.push({
-      title: C.TOP10_TITLE || 'TOP 10',
-      poster: false, top10: false, isTop10Row: true,
-      items: top10
-    });
-
-    // 2) Próximamente (si hay ítems) — también consume del pool del Home
+    if (top10.length) rows.push({ title: C.TOP10_TITLE || 'TOP 10', poster: false, top10: false, isTop10Row: true, items: top10 });
     const prox = proximamenteItems().filter(x => !usedHome.has(x.id));
     if (prox.length) {
       const lim = prox.slice(0, C.ROW_LIMIT);
       lim.forEach(x => usedHome.add(x.id));
-      rows.push({
-        title: S.proximamente.title || C.PROX_TITLE || 'Próximamente',
-        poster: true, top10: false, comingSoon: true,
-        items: lim
-      });
+      rows.push({ title: S.proximamente.title || C.PROX_TITLE || 'Próximamente', poster: true, top10: false, comingSoon: true, items: lim });
     }
-
-    // 3) Filas manuales del catálogo (excluyendo los ya usados en el Home)
     S.catalog.rows.forEach(r => {
       const items = r.items.map(e => S.byEntry.get(e.entryKey)).filter(x => x && !x.hidden && !usedHome.has(x.id));
       if (!items.length) return;
@@ -442,37 +413,24 @@
       lim.forEach(x => usedHome.add(x.id));
       rows.push({ title: r.title, top10: r.top10, poster: !!r.poster, items: lim });
     });
-
     return rows;
   }
 
-  /* ==========================================================
-     CANALES:
-       - "Canales exclusivos" → MANUAL (flag exclusive:true).
-       - "Canales imperdibles" → AUTOMÁTICO (random de canales no exclusivos).
-       - Categorías manuales (category) → random de los restantes, sin repetición.
-  ========================================================== */
   function channelRows() {
     const all = visible().filter(x => x.type === 'channel');
     if (!all.length) return [];
     const rows = [];
     const used = new Set();
-
-    // 1) Canales exclusivos (manual, por flag)
     const excl = exclusiveChannels();
     if (excl.length) {
       const lim = excl.slice(0, C.ROW_LIMIT);
       lim.forEach(x => used.add(x.id));
       rows.push({ title: C.CHANNELS_EXCLUSIVE_TITLE || 'Canales exclusivos', items: lim, poster: false, exclusiveRow: true });
     }
-
-    // 2) Canales imperdibles (automático, random de los no exclusivos)
     const impePool = nonExclusiveChannels().filter(x => !used.has(x.id));
     const impePicked = shuffle(impePool, 'channel:imperdibles').slice(0, C.ROW_LIMIT);
     impePicked.forEach(x => used.add(x.id));
     if (impePicked.length) rows.push({ title: C.CANALES_IMPERDIBLES_TITLE || 'Canales imperdibles', items: impePicked, poster: false, imperdiblesRow: true });
-
-    // 3) Categorías manuales (por category), excluyendo los ya usados
     const cats = new Map();
     all.forEach(x => { if (x.category) { if (!cats.has(x.category)) cats.set(x.category, []); cats.get(x.category).push(x); } });
     cats.forEach((items, title) => {
@@ -484,15 +442,45 @@
     return rows;
   }
 
+  /* ==========================================================
+     [NUEVO] Scroll vertical:
+       - En MÓVIL (Android/iOS): scroll NATIVO en .rows con scroll-snap (opción A).
+         setRow → scrollTo nativo. Touch vertical → no se intercepta.
+       - En TV/PC: transform (como hasta ahora).
+  ========================================================== */
   function setRow(i) {
     const vp = $('.rows'); if (!vp) return;
-    const total = $$('.row', vp).length;
-    S.row = Math.max(0, Math.min(Math.max(0, total - (S.n || 1)), i));
-    vp.style.setProperty('--ri', S.row);
+    const rows = $$('.row', vp);
+    if (!rows.length) return;
+    if (esMovil()) {
+      // Scroll nativo: mover scrollTop al offsetTop real de la fila destino
+      const maxRow = Math.max(0, rows.length - (S.n || 1));
+      S.row = Math.max(0, Math.min(maxRow, i));
+      const target = rows[S.row];
+      vp.scrollTo({ top: target.offsetTop, behavior: 'smooth' });
+    } else {
+      const total = rows.length;
+      S.row = Math.max(0, Math.min(Math.max(0, total - (S.n || 1)), i));
+      vp.style.setProperty('--ri', S.row);
+    }
   }
   function ensureRow(j) {
-    const n = S.n || 1;
-    if (j < S.row) setRow(j); else if (j > S.row + n - 1) setRow(j - n + 1);
+    const vp = $('.rows'); if (!vp) return;
+    const rows = $$('.row', vp);
+    if (!rows.length || j < 0 || j >= rows.length) return;
+    if (esMovil()) {
+      // Si la fila destino no está visible en el viewport del .rows → scroll a ella
+      const row = rows[j];
+      const vpRect = vp.getBoundingClientRect();
+      const rowRect = row.getBoundingClientRect();
+      if (rowRect.top < vpRect.top - 2 || rowRect.bottom > vpRect.bottom + 2) {
+        S.row = j;
+        vp.scrollTo({ top: row.offsetTop, behavior: 'smooth' });
+      }
+    } else {
+      const n = S.n || 1;
+      if (j < S.row) setRow(j); else if (j > S.row + n - 1) setRow(j - n + 1);
+    }
   }
   function fitRows() {
     const row = $('.row'); if (!row || !$('.rows')) return;
@@ -500,21 +488,39 @@
     const peek = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) * 2.6;
     S.n = Math.max(1, Math.floor((innerHeight * 0.62 - peek) / rh));
     document.documentElement.style.setProperty('--rows-n', S.n);
-    setRow(S.row);
+    if (!esMovil()) setRow(S.row);
   }
 
-  /* ---------- Vistas ---------- */
   const emptyState = (msg, back) => `<section class="page">${back ? `<div class="page-head">${proBack()}</div>` : ''}<p class="empty">${esc(msg)}</p></section>`;
 
   function renderBrowse(kind) {
     const rows = kind === 'tv' || kind === 'movie' ? autoRowsFor(kind) : kind === 'channels' ? channelRows() : homeRows();
     if (!rows.length) { view.innerHTML = emptyState(kind === 'channels' ? 'Aún no hay canales. Agrégalos a mano en data/channels.json.' : 'No hay títulos en esta sección.'); return; }
     S.slides = carouselList(kind); S.si = 0;
-        view.innerHTML = `<section class="browse"><div class="hero-bg"><div class="shade s1"></div><div class="shade s2"></div></div>` +
+    view.innerHTML = `<section class="browse"><div class="hero-bg"><div class="shade s1"></div><div class="shade s2"></div></div>` +
       `<button id="heroX" class="hero-x" hidden aria-label="Cerrar selección">${ms('close')}</button><div class="hero-info"></div><div class="rows" id="rows"><div class="rows-stack">${rows.map(rowHtml).join('')}</div></div></section>`;
-    // [FIX] Limpiar flags de TOP 10 una vez pintado el DOM (evita que "Destacado" aparezca en otras filas)
     rows.forEach(r => r.items.forEach(it => { delete it._top10Badge; delete it._top10; }));
-    const vp = $('.rows'); vp.addEventListener('scroll', () => { vp.scrollTop = 0; vp.scrollLeft = 0; });
+    const vp = $('.rows');
+    if (!esMovil()) {
+      vp.addEventListener('scroll', () => { vp.scrollTop = 0; vp.scrollLeft = 0; });
+    } else {
+      // En móvil: sincronizar S.row con la fila más visible (para rueda/teclado si se usan)
+      let st;
+      vp.addEventListener('scroll', () => {
+        clearTimeout(st);
+        st = setTimeout(() => {
+          const rowsEls = $$('.row', vp);
+          if (!rowsEls.length) return;
+          const vpTop = vp.getBoundingClientRect().top;
+          let bestIdx = 0, bestDist = Infinity;
+          rowsEls.forEach((r, idx) => {
+            const d = Math.abs(r.getBoundingClientRect().top - vpTop);
+            if (d < bestDist) { bestDist = d; bestIdx = idx; }
+          });
+          S.row = bestIdx;
+        }, 80);
+      }, { passive: true });
+    }
     fitRows();
     const m = S.focus[S.key];
     if (m) { const c = $(`.card[data-id="${CSS.escape(m.id)}"]`); if (c) ensureRow($$('.row').indexOf(c.closest('.row'))); }
@@ -668,9 +674,6 @@
       if (movieRows.length) rows.push(movieRows[0]);
       const tvRows = autoRowsFor('tv');
       if (tvRows.length) rows.push(tvRows[0]);
-      // [NUEVO] 1ª fila de canales = "Canales imperdibles" (channelRows() ya devuelve: exclusivos → imperdibles → categorías)
-            // [FIX] 1ª fila de canales en Search: "Canales exclusivos" si existen (exclusive:true);
-      // si no hay exclusivos, "Canales imperdibles". Si no hay canales, nada.
       const chRows = channelRows();
       const exclRow = chRows.find(r => r.exclusiveRow);
       if (exclRow) rows.push(exclRow);
@@ -707,7 +710,6 @@
       `<p class="empty">${all.length ? 'Sin resultados en tu lista.' : 'Aún no agregas nada. Abre un título y toca + para guardarlo aquí.'}</p>`;
   }
 
-  /* ---------- Router ---------- */
   function parse() {
     const h = decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     if (h.startsWith('t/')) return { name: 't', id: h.slice(2) };
@@ -718,16 +720,31 @@
   }
   function takeSnap() {
     const m = $('.s-main');
-    return { y: scrollY, row: S.row, si: S.si, main: m ? m.scrollTop : 0, tracks: $$('.track').map(t => t.scrollLeft) };
+    const vp = $('.rows');
+    return { y: scrollY, row: S.row, si: S.si, main: m ? m.scrollTop : 0, tracks: $$('.track').map(t => t.scrollLeft), rowsTop: vp ? vp.scrollTop : 0 };
   }
   function applySnap(sn) {
-    const st = $('.rows-stack');
-    if (st) st.style.transition = 'none';
-    if ($('.browse')) { if (sn.row) setRow(sn.row); if (sn.si && S.slides && S.slides.length > sn.si) showSlide(sn.si); }
-    $$('.track').forEach((t, i) => { if (sn.tracks[i]) { t.style.scrollBehavior = 'auto'; t.scrollLeft = sn.tracks[i]; } });
-    const m = $('.s-main'); if (m) m.scrollTop = sn.main;
-    scrollTo(0, sn.y);
-    if (st) { void st.offsetHeight; requestAnimationFrame(() => requestAnimationFrame(() => { st.style.transition = ''; })); }
+    if ($('.browse')) {
+      if (sn.row) setRow(sn.row);
+      if (sn.si && S.slides && S.slides.length > sn.si) showSlide(sn.si);
+      if (esMovil() && sn.rowsTop != null) {
+        const vp = $('.rows'); if (vp) vp.scrollTop = sn.rowsTop;
+      }
+    }
+    if (!esMovil()) {
+      const st = $('.rows-stack');
+      if (st) {
+        st.style.transition = 'none';
+        $$('.track').forEach((t, i) => { if (sn.tracks[i]) { t.style.scrollBehavior = 'auto'; t.scrollLeft = sn.tracks[i]; } });
+        const m = $('.s-main'); if (m) m.scrollTop = sn.main;
+        scrollTo(0, sn.y);
+        void st.offsetHeight; requestAnimationFrame(() => requestAnimationFrame(() => { st.style.transition = ''; }));
+      }
+    } else {
+      $$('.track').forEach((t, i) => { if (sn.tracks[i]) { t.style.scrollBehavior = 'auto'; t.scrollLeft = sn.tracks[i]; } });
+      const m = $('.s-main'); if (m) m.scrollTop = sn.main;
+      scrollTo(0, sn.y);
+    }
   }
   function render(keepScroll) {
     try { renderRoute(keepScroll); }
@@ -764,7 +781,6 @@
     focusInitial();
   }
 
-  /* ---------- Foco / control remoto ---------- */
   function focusInitial(force) {
     if (!force && !document.body.classList.contains('kb')) return;
     if (Player.active()) { const b = $('.player [data-p="back"]'); b && b.focus(); return; }
@@ -989,8 +1005,12 @@
     if (!S.preview && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) showSlide(S.si + (dx < 0 ? 1 : -1), true);
   }, { passive: true });
 
+  /* [SCROLL VERTICAL TÁCTIL]
+     - En MÓVIL: no interceptar (el navegador hace scroll nativo con scroll-snap).
+     - En TV/PC: gesto manual con transform (como hasta ahora). */
   let tg = null;
   document.addEventListener('touchstart', e => {
+    if (esMovil()) return; // nativo
     tg = null;
     if (!$('.browse') || e.touches.length !== 1) return;
     if (e.target.closest && e.target.closest('input,textarea,.hero-x')) return;
@@ -998,6 +1018,7 @@
     tg = { x: t.clientX, y: t.clientY, dy: 0, axis: '', base: S.row, t0: Date.now(), st: $('.rows-stack'), rh: row ? row.offsetHeight : 0 };
   }, { passive: true });
   document.addEventListener('touchmove', e => {
+    if (esMovil()) return; // nativo
     if (!tg) return;
     const t = e.touches[0], dx = t.clientX - tg.x, dy = t.clientY - tg.y;
     if (!tg.axis) {
@@ -1013,6 +1034,7 @@
     tg.st.style.transform = `translateY(${-off}px)`;
   }, { passive: false });
   const tEnd = () => {
+    if (esMovil()) return; // nativo
     const g = tg; tg = null;
     if (!g || g.axis !== 'y' || !g.st) return;
     const v = Math.abs(g.dy) / Math.max(Date.now() - g.t0, 1);
@@ -1023,7 +1045,6 @@
   document.addEventListener('touchend', tEnd, { passive: true });
   document.addEventListener('touchcancel', tEnd, { passive: true });
 
-  /* ---------- Acciones ---------- */
   view.addEventListener('click', e => {
     if (e.target.closest('#heroX')) { selClose(); return; }
     const kb = e.target.closest('[data-k]');
@@ -1093,7 +1114,6 @@
   document.addEventListener('touchend', goFull, { capture: true, passive: true });
   document.addEventListener('keydown', e => { if (e.key === 'Enter') goFull(); }, true);
 
-  /* ---------- Avisos ---------- */
   let tt;
   function toast(msg, ms2 = 3200) {
     const t = $('#toast'); t.textContent = msg; t.classList.add('on');
@@ -1108,7 +1128,6 @@
     return 'No se pudo actualizar: ' + (m || 'error desconocido');
   }
 
-  /* ---------- Sincronización ---------- */
   function bootProgress(text, pct) { $('#bootText').textContent = text; $('#bootBar').style.width = pct + '%'; }
   async function firstSync() {
     const boot = $('#boot');
@@ -1178,16 +1197,13 @@
     finally { S.bg = false; hideBg(); }
   }
 
-  /* ---------- Arranque ---------- */
   async function boot() {
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     history.scrollRestoration = 'manual';
     try { history.replaceState(null, '', location.pathname + location.search + '#/'); } catch (e) { location.hash = '#/'; }
     addEventListener('hashchange', () => render());
-    addEventListener('online', () => {
-    if (!S.phase2 && S.items.size && !S.bg && !S.syncing) startRest();
-    });
+    addEventListener('online', () => { if (!S.phase2 && S.items.size && !S.bg && !S.syncing) startRest(); });
     await loadLocal();
     if (!S.synced || !S.items.size) { if (!(await firstSync())) return; }
     else $('#boot').classList.add('off');
