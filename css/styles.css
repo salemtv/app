@@ -476,3 +476,34 @@ body.kb .p-seek:focus{outline:.16rem solid #fff;outline-offset:.2rem;border-radi
 
 /* [PUNTO 8] Badge "Próximamente": legibilidad con texto largo */
 .card .tag{max-width:calc(100% - 1rem);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ============================================================
+   V7 — Scroll vertical nativo en móvil/tablet (Android/iOS)
+   - En móvil: .rows hace scroll vertical nativo con scroll-snap (opción A).
+   - En TV/PC: se mantiene el transform JS (sin cambios).
+   - Rebote elástico en todos los dispositivos (overscroll-behavior:auto).
+   ============================================================ */
+
+/* Móvil/Tablet táctil (Android/iOS/iPadOS):
+   El JS pone body.dataset.touch = "1" (ver detectarDispositivo)
+   → aplicamos scroll nativo con snap por fila.
+*/
+body[data-touch="1"] .browse .rows{
+  overflow-y:auto;
+  overflow-x:hidden;
+  scroll-snap-type:y mandatory;
+  scroll-behavior:smooth;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+  overscroll-behavior:auto;
+}
+body[data-touch="1"] .browse .row{
+  scroll-snap-align:start;
+  scroll-snap-stop:always;
+}
+/* Sin transform en el stack: el scroll lo maneja el navegador */
+body[data-touch="1"] .rows-stack{
+  transform:none;
+  transition:none;
+  will-change:auto;
+}
