@@ -1,0 +1,9 @@
+{
+  "_comentario": "Renombra el TÍTULO VISIBLE de una categoría automática (por género). La clave es el tipo ('movie' o 'tv') y dentro el nombre real de la categoría. El valor es el título visible.",
+  "movie": {
+    "Terror": "¿Le tienes miedo a la oscuridad?"
+  },
+  "tv": {
+    "Terror": "¿Le tienes miedo a la oscuridad?"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "_comentario": "Categoría 'Próximamente': solo películas y series. Se muestra SOLO en el Home, aislada de las demás categorías y del pool random. Badge 'Próximamente' forzado.",
+"title": "Próximamente",
+"poster": true,
+"items": [
+"tt21357150",
+"tt31378509",
+"tt26735127",
+"tt32558705",
+"tt32557122"
+]
+}

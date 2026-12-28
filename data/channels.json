@@ -1,0 +1,201 @@
+{
+  "_comentario": "Canales de ejemplo para probar todas las funciones. 'exclusive': true → categoría manual 'Canales exclusivos'. Los NO exclusivos alimentan 'Canales imperdibles' (automática) y sus categorías por 'category'. Imágenes de prueba con picsum.photos y logo con dummyimage.",
+  "channels": [
+    {
+      "id": "cine-premium",
+      "name": "Deporte premium",
+      "exclusive": true,
+      "overview": "Canal exclusivo de cine con las mejores películas 24/7. Ejemplo de canal con 'exclusive: true' para la categoría manual 'Canales exclusivos'.",
+      "genres": ["Cine", "Películas"],
+      "rating": "13+",
+      "year": "2024",
+      "release": "2024-03-15",
+      "logo": "https://dummyimage.com/300x120/0b0d14/ffffff&text=CINE+PREMIUM",
+      "poster": "https://picsum.photos/seed/cine-premium/400/600",
+      "backdrop": "https://picsum.photos/seed/cine-premium-bg/1280/720",
+      "frontimg": "https://picsum.photos/seed/cine-premium-front/1280/640",
+      "vote": 8.4,
+      "votes": 12450,
+      "watch": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+      "trailer": "dQw4w9WgXcQ",
+      "order": 1
+    },
+    {
+      "id": "series-max",
+      "name": "Series Max",
+      "category": "Series",
+      "overview": "Canal exclusivo dedicado a maratones de series. Otro ejemplo con exclusive: true.",
+      "genres": ["Series", "Drama"],
+      "rating": "16+",
+      "year": "2024",
+      "release": "2024-01-10",
+      "logo": "https://dummyimage.com/300x120/1a1a2e/ffffff&text=SERIES+MAX",
+      "poster": "https://picsum.photos/seed/series-max/400/600",
+      "backdrop": "https://picsum.photos/seed/series-max-bg/1280/720",
+      "vote": 7.9,
+      "votes": 8730,
+      "watch": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+      "order": 2,
+	  "carousel": true
+    },
+    {
+      "id": "noticias-24",
+      "name": "Noticias 24/7",
+      "category": "Noticias",
+      "overview": "Canal de noticias en vivo las 24 horas. No es exclusivo, alimenta 'Canales imperdibles' y la categoría Noticias.",
+      "genres": ["Noticias", "Actualidad"],
+      "rating": "TP",
+      "year": "2023",
+      "logo": "https://dummyimage.com/300x120/dc143c/ffffff&text=NOTICIAS+24",
+      "poster": "https://picsum.photos/seed/noticias24/400/600",
+      "backdrop": "https://picsum.photos/seed/noticias24-bg/1280/720",
+      "vote": 7.2,
+      "votes": 5120,
+      "watch": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+      "order": 3
+    },
+    {
+      "id": "deportes-total",
+      "name": "Deportes Total",
+      "category": "Deportes",
+      "overview": "Eventos deportivos en directo: fútbol, baloncesto, tenis y más.",
+      "genres": ["Deportes"],
+      "rating": "TP",
+      "year": "2024",
+      "release": "2024-05-01",
+      "logo": "https://dummyimage.com/300x120/28a745/ffffff&text=DEPORTES+TOTAL",
+      "poster": "https://picsum.photos/seed/deportes-total/400/600",
+      "backdrop": "https://picsum.photos/seed/deportes-total-bg/1280/720",
+      "vote": 8.1,
+      "votes": 6450,
+      "watch": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+      "order": 4
+    },
+    {
+      "id": "kids-world",
+      "name": "Kids World",
+      "category": "Infantil",
+      "overview": "Dibujos animados y programas infantiles para toda la familia.",
+      "genres": ["Infantil", "Animación"],
+      "rating": "TP",
+      "year": "2024",
+      "logo": "https://dummyimage.com/300x120/ffc107/000000&text=KIDS+WORLD",
+      "poster": "https://picsum.photos/seed/kids-world/400/600",
+      "backdrop": "https://picsum.photos/seed/kids-world-bg/1280/720",
+      "vote": 7.0,
+      "votes": 3210,
+      "watch": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+      "order": 5
+    },
+    {
+      "id": "documentales-hd",
+      "name": "Documentales HD",
+      "category": "Documentales",
+      "overview": "Documentales de naturaleza, historia y ciencia en alta definición.",
+      "genres": ["Documentales", "Naturaleza"],
+      "rating": "TP",
+      "year": "2024",
+      "release": "2024-06-20",
+      "logo": "https://dummyimage.com/300x120/6f42c1/ffffff&text=DOCU+HD",
+      "poster": "https://picsum.photos/seed/documentales-hd/400/600",
+      "backdrop": "https://picsum.photos/seed/documentales-hd-bg/1280/720",
+      "vote": 8.0,
+      "votes": 4180,
+      "watch": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+      "order": 6
+    },
+    {
+      "id": "musica-latina",
+      "name": "Música Latina",
+      "category": "Música",
+      "overview": "Los mejores videoclips y conciertos de música latina.",
+      "genres": ["Música"],
+      "rating": "TP",
+      "year": "2024",
+      "logo": "https://dummyimage.com/300x120/e83e8c/ffffff&text=MUSICA+LATINA",
+      "poster": "https://picsum.photos/seed/musica-latina/400/600",
+      "backdrop": "https://picsum.photos/seed/musica-latina-bg/1280/720",
+      "vote": 7.5,
+      "votes": 2870,
+      "watch": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+      "order": 7
+    },
+    {
+      "id": "accion-zone",
+      "name": "Acción Zone",
+      "category": "Cine",
+      "overview": "Películas de acción, aventura y thriller sin descanso.",
+      "genres": ["Acción", "Thriller"],
+      "rating": "16+",
+      "year": "2024",
+      "logo": "https://dummyimage.com/300x120/fd7e14/ffffff&text=ACCION+ZONE",
+      "poster": "https://picsum.photos/seed/accion-zone/400/600",
+      "backdrop": "https://picsum.photos/seed/accion-zone-bg/1280/720",
+      "vote": 7.8,
+      "votes": 5340,
+      "watch": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+      "order": 8
+    },
+    {
+      "id": "comedia-clasica",
+      "name": "Comedia Clásica",
+      "category": "Cine",
+      "overview": "Las mejores comedias de todos los tiempos.",
+      "genres": ["Comedia"],
+      "rating": "TP",
+      "year": "2024",
+      "logo": "https://dummyimage.com/300x120/20c997/ffffff&text=COMEDIA",
+      "poster": "https://picsum.photos/seed/comedia-clasica/400/600",
+      "backdrop": "https://picsum.photos/seed/comedia-clasica-bg/1280/720",
+      "vote": 7.3,
+      "votes": 1890,
+      "order": 9
+    },
+    {
+      "id": "terror-night",
+      "name": "Terror Night",
+      "category": "Cine",
+      "overview": "Cine de terror y suspenso para los amantes del miedo.",
+      "genres": ["Terror", "Suspenso"],
+      "rating": "18+",
+      "year": "2024",
+      "logo": "https://dummyimage.com/300x120/6b0000/ffffff&text=TERROR+NIGHT",
+      "poster": "https://picsum.photos/seed/terror-night/400/600",
+      "backdrop": "https://picsum.photos/seed/terror-night-bg/1280/720",
+      "vote": 7.6,
+      "votes": 4230,
+      "watch": "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8",
+      "order": 10
+    },
+    {
+      "id": "canal-sin-imagen",
+      "name": "Canal sin imagen",
+      "category": "Noticias",
+      "overview": "Canal sin logo, poster ni backdrop. Muestra su nombre en texto como fallback.",
+      "genres": ["Noticias"],
+      "rating": "TP",
+      "order": 11
+    },
+	{
+      "id": "a1", "name": "Alfa 1", "category": "Alfa", "exclusive": true, "order": 3
+    },
+    {
+      "id": "b1", "name": "Beta 1", "category": "Beta", "order": 2
+    },
+    {
+      "id": "c1", "name": "Gamma 1", "category": "Gamma", "order": 1
+    },
+    {
+      "id": "a2", "name": "Alfa 2", "category": "Alfa", "order": 4
+    },
+    {
+      "id": "b2", "name": "Beta 2", "category": "Beta", "order": 5
+    },
+    {
+      "id": "d1", "name": "Delta 1", "category": "Delta", "order": 6
+    }
+
+
+
+  ]
+}
