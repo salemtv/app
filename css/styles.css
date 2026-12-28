@@ -479,31 +479,22 @@ body.kb .p-seek:focus{outline:.16rem solid #fff;outline-offset:.2rem;border-radi
 
 /* ============================================================
    V7 — Scroll vertical nativo en móvil/tablet (Android/iOS)
-   - En móvil: .rows hace scroll vertical nativo con scroll-snap (opción A).
-   - En TV/PC: se mantiene el transform JS (sin cambios).
-   - Rebote elástico en todos los dispositivos (overscroll-behavior:auto).
    ============================================================ */
-
-/* Móvil/Tablet táctil (Android/iOS/iPadOS):
-   El JS pone body.dataset.touch = "1" (ver detectarDispositivo)
-   → aplicamos scroll nativo con snap por fila.
-*/
 body[data-touch="1"] .browse .rows{
-  overflow-y:auto;
-  overflow-x:hidden;
-  scroll-snap-type:y mandatory;
-  scroll-behavior:smooth;
+  overflow-y:auto !important;
+  overflow-x:hidden !important;
+  scroll-snap-type:y mandatory !important;
+  scroll-behavior:smooth !important;
   -webkit-overflow-scrolling:touch;
   touch-action:pan-y;
-  overscroll-behavior:auto;
+  overscroll-behavior:auto !important;
 }
 body[data-touch="1"] .browse .row{
-  scroll-snap-align:start;
-  scroll-snap-stop:always;
+  scroll-snap-align:start !important;
+  scroll-snap-stop:always !important;
 }
-/* Sin transform en el stack: el scroll lo maneja el navegador */
 body[data-touch="1"] .rows-stack{
-  transform:none;
-  transition:none;
+  transform:none !important;
+  transition:none !important;
   will-change:auto;
 }
