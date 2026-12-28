@@ -322,7 +322,7 @@ body.kb .p-seek:focus{outline:.16rem solid #fff;outline-offset:.2rem;border-radi
 /* Logo estático con glow suave (sin animación) */
 #bootLogo{
   width:5rem; height:5rem;
-  margin:0 auto 2.2rem;
+  margin:0 auto 2rem;
   filter:drop-shadow(0 0 1.4rem rgba(255,255,255,.18));
 }
 
@@ -354,7 +354,7 @@ body.kb .p-seek:focus{outline:.16rem solid #fff;outline-offset:.2rem;border-radi
   position:relative;
   height:.28rem;
   width:7rem!important;
-  margin:1rem auto 0;
+  margin:0 auto;
   border-radius:10rem;
   background:rgba(255,255,255,.12);
   overflow:hidden;
