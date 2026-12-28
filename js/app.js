@@ -1161,7 +1161,9 @@
   }
   async function startRest() {
     if (S.bg || S.syncing || !navigator.onLine) return;
-    S.bg = true; showBg(0);
+    S.bg = true;
+    const bgdl = $('#bgdl');
+    if (!bgdl || bgdl.hidden) showBg(0);
     try {
       const r = await Sync.runRest({ onProgress: (t, p) => showBg(p) });
       S.phase2 = !!r.ok;
@@ -1183,7 +1185,9 @@
     history.scrollRestoration = 'manual';
     try { history.replaceState(null, '', location.pathname + location.search + '#/'); } catch (e) { location.hash = '#/'; }
     addEventListener('hashchange', () => render());
-    addEventListener('online', () => { if (!S.phase2 && S.items.size) startRest(); });
+    addEventListener('online', () => {
+    if (!S.phase2 && S.items.size && !S.bg && !S.syncing) startRest();
+    });
     await loadLocal();
     if (!S.synced || !S.items.size) { if (!(await firstSync())) return; }
     else $('#boot').classList.add('off');
