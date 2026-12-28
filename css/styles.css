@@ -276,17 +276,126 @@ body.kb .p-seek:focus{outline:.16rem solid #fff;outline-offset:.2rem;border-radi
 .p-msg>.ms{font-size:3rem}
 .p-msg-b{display:flex;flex-wrap:wrap;gap:.8rem;justify-content:center;margin-top:.6rem}
 
-/* ---------- 10. Arranque y avisos ---------- */
-#boot{position:fixed;inset:0;z-index:100;background:#000;display:grid;place-items:center;text-align:center;transition:opacity .4s}
-#boot.off{opacity:0;pointer-events:none;visibility:hidden}
-.boot-in{width:min(28rem,82vw)}
-#bootLogo{width:6rem;height:6rem;margin:0 auto 1.4rem;animation:pulse 1.6s ease-in-out infinite}
-#bootText{font-size:1.1rem;color:#8f8f8f;letter-spacing:.02em;min-height:1.6em}
-#bootNote{margin-top:1.2rem;font-size:.9rem;color:#6f6f6f}
-.bar{height:.35rem;border-radius:1rem;background:rgba(255,255,255,.12);overflow:hidden;margin-top:1rem}
-.bar i{display:block;height:100%;width:0;background:#fff;transition:width .3s}
-#bootRetry{margin-top:1.4rem}
-#bootRetry[hidden]{display:none}
+/* ---------- 10. Arranque y avisos (rediseño con video de fondo) ---------- */
+#boot{
+  position:fixed; inset:0; z-index:100;
+  display:grid; place-items:center; text-align:center;
+  overflow:hidden;
+  transition:opacity .5s ease;
+  background:var(--bg);
+}
+#boot.off{opacity:0; pointer-events:none; visibility:hidden;}
+
+/* Video de fondo */
+#bootBg{
+  position:absolute; inset:0;
+  width:100%; height:100%;
+  object-fit:cover;
+  z-index:0;
+}
+
+/* Overlay de color --bg semitransparente para integrar el video con el tema */
+#boot::after{
+  content:'';
+  position:absolute; inset:0;
+  background:
+    linear-gradient(180deg,
+      rgba(9,11,19,.55) 0%,
+      rgba(9,11,19,.35) 40%,
+      rgba(9,11,19,.65) 100%);
+  z-index:1;
+  pointer-events:none;
+}
+
+/* Contenido centrado por encima del video */
+.boot-in{
+  position:relative;
+  z-index:2;
+  width:min(30rem, 86vw);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+}
+
+/* Logo estático con glow suave (sin animación) */
+#bootLogo{
+  width:6.4rem; height:6.4rem;
+  margin:0 auto 2.2rem;
+  filter:drop-shadow(0 0 1.4rem rgba(255,255,255,.18));
+}
+
+/* Texto principal */
+#bootText{
+  font-size:.95rem;
+  font-weight:500;
+  color:#e6e8ef;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  min-height:1.5em;
+  margin:0;
+}
+
+/* Nota secundaria */
+#bootNote{
+  margin-top:1.4rem;
+  font-size:.82rem;
+  color:#6b6f7c;
+  letter-spacing:.04em;
+  line-height:1.5;
+  max-width:24em;
+}
+
+/* Barra de progreso fina con shimmer */
+.bar{
+  position:relative;
+  height:.28rem;
+  width:min(26rem, 80vw);
+  margin:1.6rem auto 0;
+  border-radius:10rem;
+  background:rgba(255,255,255,.12);
+  overflow:hidden;
+}
+.bar i{
+  position:relative;
+  display:block;
+  height:100%;
+  width:0;
+  background:linear-gradient(90deg, #e6e8ef 0%, #ffffff 50%, #e6e8ef 100%);
+  border-radius:10rem;
+  transition:width .35s cubic-bezier(.22,.61,.36,1);
+  box-shadow:0 0 1rem rgba(255,255,255,.35);
+}
+/* Shimmer de luz mientras carga */
+.bar i::after{
+  content:'';
+  position:absolute; inset:0;
+  background:linear-gradient(90deg, transparent 0%, rgba(255,255,255,.55) 50%, transparent 100%);
+  animation:shimmer 1.8s ease-in-out infinite;
+  mix-blend-mode:overlay;
+}
+@keyframes shimmer{
+  0%{transform:translateX(-100%);}
+  100%{transform:translateX(100%);}
+}
+
+/* Botón de reintentar */
+#bootRetry{
+  margin-top:2rem;
+  padding:.8rem 1.6rem;
+  border-radius:10rem;
+  background:rgba(255,255,255,.1);
+  color:#fff;
+  font-weight:600;
+  font-size:.92rem;
+  letter-spacing:.05em;
+  transition:background .18s, transform .18s;
+  border:0;
+  cursor:pointer;
+}
+#bootRetry:hover{background:rgba(255,255,255,.18);}
+#bootRetry:active{transform:scale(.97);}
+#bootRetry[hidden]{display:none;}
+
 #toast{position:fixed;left:50%;bottom:2rem;transform:translate(-50%,1.5rem);opacity:0;pointer-events:none;z-index:90;background:rgba(236,238,244,.97);color:#0d1020;padding:.8rem 1.4rem;border-radius:.5rem;font-weight:600;max-width:86vw;text-align:center;transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @keyframes pulse{50%{transform:scale(.8);opacity:.55}}
