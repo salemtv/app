@@ -52,6 +52,7 @@
   const isTouch = () => matchMedia('(hover:none)').matches;
   const vkMQ = matchMedia('(min-width:1200px) and (orientation:landscape)');
   document.title = C.APP_NAME;
+  document.body.dataset.touch = esMovil() ? '1' : '0';
 
   /* ---------- Rail ---------- */
   const NAV = [['buscar', 'Buscar', 'search'], ['', 'Inicio', 'home'], ['peliculas', 'Películas', 'theaters'], ['series', 'Series', 'tv'], ['canales', 'Canales', 'settings_input_antenna'], ['lista', 'Mi lista', 'bookmark']];
