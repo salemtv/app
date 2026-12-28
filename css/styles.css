@@ -36,7 +36,9 @@ img{display:block;-webkit-user-drag:none;user-drag:none}
 /* Sin barras de scroll visibles (el scroll sigue funcionando) y sin efecto de rebote */
 html,*{scrollbar-width:none;-ms-overflow-style:none}
 *::-webkit-scrollbar{display:none;width:0;height:0}
-html,body,.track,.seasons,.rows,.s-main,.s-side{overscroll-behavior:none}
+html,body,.track,.seasons,.s-main,.s-side{overscroll-behavior:none}
+/* [NUEVO] Rebote elástico natural del SO en .rows (todos los dispositivos) */
+.rows{overscroll-behavior:auto}
 
 /* Pantallas con filas fijas (el scroll lo hace la app, no la página) */
 body[data-view="home"],body[data-view="series"],body[data-view="peliculas"],body[data-view="canales"],body[data-view="t"],body[data-view="play"]{overflow:hidden;height:100vh}
