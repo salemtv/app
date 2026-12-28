@@ -351,8 +351,8 @@ body.kb .p-seek:focus{outline:.16rem solid #fff;outline-offset:.2rem;border-radi
 .bar{
   position:relative;
   height:.28rem;
-  width:min(10rem, 15vw);
-  margin:1.6rem auto 0;
+  width:min(5.5rem, 15vw, 7rem);
+  margin:1rem auto 0;
   border-radius:10rem;
   background:rgba(255,255,255,.12);
   overflow:hidden;
