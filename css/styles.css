@@ -319,13 +319,14 @@ body.kb .p-seek:focus{outline:.16rem solid #fff;outline-offset:.2rem;border-radi
 
 /* Logo estático con glow suave (sin animación) */
 #bootLogo{
-  width:6.4rem; height:6.4rem;
+  width:5rem; height:5rem;
   margin:0 auto 2.2rem;
   filter:drop-shadow(0 0 1.4rem rgba(255,255,255,.18));
 }
 
 /* Texto principal */
 #bootText{
+  display: none;
   font-size:.95rem;
   font-weight:500;
   color:#e6e8ef;
@@ -337,6 +338,7 @@ body.kb .p-seek:focus{outline:.16rem solid #fff;outline-offset:.2rem;border-radi
 
 /* Nota secundaria */
 #bootNote{
+  display: none;
   margin-top:1.4rem;
   font-size:.82rem;
   color:#6b6f7c;
