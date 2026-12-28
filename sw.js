@@ -8,8 +8,15 @@ const ASSETS = [
 './',
 'index.html',
 'css/styles.css',
-  'js/config.js', 'js/db.js', 'js/tmdb.js', 'js/sync.js', 'js/player.js', 'js/app.js',
-  'manifest.webmanifest', 'icons/logo.png', 'icons/icon-192.png', 'icons/icon-512.png'
+'js/config.js',
+'js/db.js',
+'js/tmdb.js',
+'js/sync.js',
+'js/player.js',
+'js/app.js',
+'manifest.webmanifest',
+'icons/background.mp4',
+'icons/logo.png', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
 
 self.addEventListener('install', e => {
