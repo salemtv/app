@@ -18,7 +18,7 @@ window.APP_CONFIG = {
   // [PUNTO 4] Ya no hay "+N Ver todo": este es el límite duro por fila generada.
   ROW_LIMIT: 10,
 
-  CONCURRENCY: 6,
+  CONCURRENCY: 10,
 
   // [PUNTO 9] frontimg para la visualización de poster doble ancho
   IMG: { poster: 'w342', backdrop: 'w1280', logo: 'w500', still: 'w300', frontimg: 'w780' },
