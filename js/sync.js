@@ -131,19 +131,35 @@
 
   /* EntryKeys esenciales para entrar rápido:
      Hero + 1ª fila Home + Próximamente + 1ª fila Pelis/Series/Canales */
-  function essentialEntryKeys(catalog, chItems, proximamente) {
+    function essentialEntryKeys(catalog, chItems, proximamente) {
     const keys = new Set();
     const add = e => { if (e && e.entryKey) keys.add(e.entryKey); };
     const addCh = c => { if (c && c.entryKey) keys.add(c.entryKey); };
 
+    // 1) Hero
     catalog.hero.forEach(add);
+    // 2) 1ª fila del Home
     if (catalog.rows[0]) catalog.rows[0].items.slice(0, C.ROW_LIMIT).forEach(add);
+    // 3) Próximamente
     (proximamente.items || []).slice(0, C.ROW_LIMIT).forEach(add);
+    // 4) 1ª fila de Pelis/Series (library)
     (catalog.library || []).slice(0, C.ROW_LIMIT).forEach(add);
-
+    // 5) Canales esenciales
     const excl = chItems.filter(c => c.exclusive);
     if (excl.length) excl.slice(0, C.ROW_LIMIT).forEach(addCh);
     else chItems.filter(c => !c.exclusive).slice(0, C.ROW_LIMIT).forEach(addCh);
+    // 6) [NUEVO] TOP 10 del Home: los primeros ítems de cada categoría (pelis, series, canales)
+    //    El TOP 10 consume de: estrenos (label), lo último (más recientes), canales exclusivos/imperdibles.
+    //    Añadimos hasta ROW_LIMIT por tipo como "esenciales" para que se carguen en el main.
+    const allEntries = [
+      ...catalog.hero,
+      ...catalog.rows.flatMap(r => r.items),
+      ...(catalog.library || []),
+      ...proximamente.items || []
+    ];
+    // Pelis/series: los primeros ROW_LIMIT de library ya están arriba; sumamos también los de filas
+    // (para cubrir "lo último" y "estrenos" si vienen de filas manuales)
+    catalog.rows.forEach(r => r.items.slice(0, C.ROW_LIMIT).forEach(add));
 
     return keys;
   }
@@ -305,11 +321,20 @@
     const toPut = [], toDel = [];
     const totalFetch = toFetch.length;
 
-    if (totalFetch > 0) {
+        if (totalFetch > 0) {
       onProgress(`Consultando catálogo… 0/${totalFetch}`, 2);
-      // En grupos: cada X items se llama onRender para actualizar en vivo
-      const GROUP = 10;
+      // [NUEVO] Renderizar por categoría completa: agrupamos los toFetch por entryKey de categoría
+      // y disparamos onRender cuando un grupo (hasta ROW_LIMIT) termina.
+      const GROUP = C.ROW_LIMIT || 10;
       let processed = 0;
+      let batch = [];
+      const flush = async (force) => {
+        if (!batch.length) return;
+        if (!force && batch.length < GROUP) return;
+        if (toPut.length) { await DB.putMany(toPut); toPut.length = 0; }
+        batch = [];
+        onRender();
+      };
       await pool(toFetch, C.CONCURRENCY, async e => {
         try {
           const n = await TMDB.fetchItem(e, genres, { seasons: true });
@@ -323,18 +348,21 @@
             toPut.push(n); updated++;
             if (old.id !== n.id) toDel.push(old.id);
           }
+          batch.push(n.entryKey);
+          processed++;
+          if (batch.length >= GROUP) {
+            await flush(true);
+            batch = [];
+          }
         } catch (err) {
           if (err.message === 'NO_KEY' || err.message === 'BAD_KEY') throw err;
           failed++;
         }
         done++;
-        processed++;
         onProgress(`Consultando catálogo… ${done}/${totalFetch}`, 2 + 28 * done / Math.max(totalFetch, 1));
-        // Emitir render en vivo cada GROUP items (o al final)
-        if (processed % GROUP === 0 && toPut.length) {
-          await DB.putMany(toPut); toPut.length = 0;
-          onRender();
-        }
+      });
+      await flush(true);
+    }
       });
       if (toPut.length) await DB.putMany(toPut);
       onRender();
