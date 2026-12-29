@@ -1,10 +1,11 @@
-/* Sincronización en dos partes, ahora con "essentials first":
-   - 'main'  → SOLO los entryKeys esenciales (hero + 1ª fila Home + Próximamente + 1ª fila Pelis/Series/Canales):
-               1) Consulta TMDB SOLO para esos (~30-50 títulos).
-               2) Descarga sus imágenes esenciales (pósters; backdrop+logo del hero).
-               3) Guarda en DB → la app entra rápido con Home y 1ª fila de cada pestaña completos.
-   - 'rest'  → segundo plano: consulta TMDB para el resto + descarga sus imágenes + temporadas.
-   - 'all'   → botón del logo: compara todo y actualiza lo nuevo. */
+/* Sincronización en dos partes:
+   - 'main': SOLO esenciales (Hero + 1ª fila Home + Próximamente + 1ª fila Pelis/Series/Canales).
+             Consulta TMDB solo para esos (~30-50) y descarga sus pósters.
+             Backdrop + logo solo del Hero.
+   - 'rest': segundo plano: consulta TMDB para los no esenciales, descarga el resto de imágenes y temporadas.
+   - 'all':  botón del logo. Compara por entryKey + hash de override (Opción B).
+             Solo consulta TMDB los nuevos o con override cambiado.
+*/
 (function () {
   const C = window.APP_CONFIG;
   const IMG_CACHE = 'ch-img-v1';
@@ -128,53 +129,57 @@
   }
   const rehash = n => { const { hash, addedAt, initial, ...rest } = n; return TMDB.hash(rest); };
 
-  /* Devuelve los entryKeys ESENCIALES para entrar rápido:
-     - hero
-     - 1ª fila del Home (rows[0])
-     - Próximamente
-     - 1ª fila de Películas / Series (los ROW_LIMIT más recientes por tipo)
-     - 1ª fila de Canales (exclusivos si hay; si no, primeros ROW_LIMIT no exclusivos) */
+  /* EntryKeys esenciales para entrar rápido:
+     Hero + 1ª fila Home + Próximamente + 1ª fila Pelis/Series/Canales */
   function essentialEntryKeys(catalog, chItems, proximamente) {
     const keys = new Set();
     const add = e => { if (e && e.entryKey) keys.add(e.entryKey); };
     const addCh = c => { if (c && c.entryKey) keys.add(c.entryKey); };
 
-    // 1) Hero
     catalog.hero.forEach(add);
-
-    // 2) 1ª fila del Home
     if (catalog.rows[0]) catalog.rows[0].items.slice(0, C.ROW_LIMIT).forEach(add);
-
-    // 3) Próximamente
     (proximamente.items || []).slice(0, C.ROW_LIMIT).forEach(add);
-
-    // 4) 1ª fila de Películas / Series (ROW_LIMIT más recientes)
-    const movieLike = [];
-    const tvLike = [];
-    // Necesitamos los items tal cual están en el catálogo para poder ordenarlos por fecha
-    // (no tenemos los datos aún; usamos el orden de catalog.rows + library para simular)
-    const allEntries = [
-      ...catalog.hero,
-      ...catalog.rows.flatMap(r => r.items),
-      ...(catalog.library || [])
-    ];
-    const seen = new Set();
-    allEntries.forEach(e => {
-      if (seen.has(e.entryKey)) return;
-      seen.add(e.entryKey);
-      // No sabemos type sin consultar, así que incluimos los primeros ROW_LIMIT de cada "probable" vía heurística:
-      // Los incluimos todos por ahora como "esenciales de pelis/series" — pero solo hasta ROW_LIMIT*2 (para no pasarnos)
-      // Esto se refina: solo incluimos los primeros ROW_LIMIT de library (los más recientes suelen estar primeros)
-    });
-    // Para no complicar: incluimos los primeros ROW_LIMIT de library (que suelen ser los más recientes)
     (catalog.library || []).slice(0, C.ROW_LIMIT).forEach(add);
 
-    // 5) Canales: exclusivos si hay, si no, primeros ROW_LIMIT no exclusivos
     const excl = chItems.filter(c => c.exclusive);
     if (excl.length) excl.slice(0, C.ROW_LIMIT).forEach(addCh);
     else chItems.filter(c => !c.exclusive).slice(0, C.ROW_LIMIT).forEach(addCh);
 
     return keys;
+  }
+
+  /* URLs esenciales: póster de todos + backdrop/logo SOLO del Hero */
+  function essentialImageUrls(raws, catalog, overrides) {
+    const urls = new Set();
+    const byEntry = new Map();
+    raws.forEach(raw => { const e = TMDB.effective(raw, overrides); byEntry.set(e.entryKey, e); });
+    const add = (e, fields) => { if (e) fields.forEach(f => e[f] && urls.add(e[f])); };
+
+    catalog.hero.forEach(en => {
+      const e = byEntry.get(en.entryKey);
+      add(e, ['poster', 'backdrop', 'logo']);
+    });
+
+    raws.forEach(raw => {
+      const e = TMDB.effective(raw, overrides);
+      if (e.poster) urls.add(e.poster);
+    });
+
+    return urls;
+  }
+
+  /* ¿Qué entryKeys necesitan consulta a TMDB? (nuevos + override cambiado) - Opción B */
+  function needFetchKeys(list, overrides, existingMap) {
+    const out = [];
+    list.forEach(e => {
+      const old = existingMap.get(e.entryKey);
+      if (!old) { out.push(e); return; }
+      const ovKey = e.imdb || (e.tmdb ? `${e.type}:${e.tmdb}` : e.entryKey);
+      const newOvHash = shortHash(overrides[ovKey] || {});
+      const prevOvHash = old._ovHash || '';
+      if (prevOvHash !== newOvHash) out.push(e);
+    });
+    return out;
   }
 
   async function run({ first, phase = 'all', onProgress = () => {} }) {
@@ -187,30 +192,17 @@
     const genres = needGenres ? await TMDB.fetchGenres() : savedGenres;
     await cacheFonts();
 
-    // [INCREMENTAL + ESSENTIALS FIRST]
-    // En 'main': solo los entryKeys esenciales. En 'rest'/'all': todos.
     const allEntriesMap = new Map();
     [...catalog.hero, ...catalog.rows.flatMap(r => r.items), ...(catalog.library || []), ...proximamente.items]
       .forEach(e => { if (!allEntriesMap.has(e.entryKey)) allEntriesMap.set(e.entryKey, e); });
 
     const essentialKeys = main ? essentialEntryKeys(catalog, chItems, proximamente) : new Set(allEntriesMap.keys());
-
-    // Filtrar a los que están en essentialKeys
     const list = [...allEntriesMap.values()].filter(e => essentialKeys.has(e.entryKey));
 
     const existing = await DB.all();
     const existingMap = new Map(existing.map(i => [i.entryKey, i]));
 
-    // [INCREMENTAL] Solo consultar TMDB los nuevos o con override cambiado
-    const toFetch = [];
-    list.forEach(e => {
-      const old = existingMap.get(e.entryKey);
-      if (!old) { toFetch.push(e); return; }
-      const ovKey = e.imdb || (e.tmdb ? `${e.type}:${e.tmdb}` : e.entryKey);
-      const newOvHash = shortHash(overrides[ovKey] || {});
-      const prevOvHash = old._ovHash || '';
-      if (prevOvHash !== newOvHash) toFetch.push(e);
-    });
+    const toFetch = needFetchKeys(list, overrides, existingMap);
 
     let done = 0, added = 0, updated = 0, failed = 0;
     const toPut = [], toDel = [];
@@ -241,7 +233,7 @@
       });
     }
 
-    // _ovHash en existentes (sin refetch)
+    // _ovHash en existentes (no se consultaron)
     list.forEach(e => {
       const old = existingMap.get(e.entryKey);
       if (!old) return;
@@ -250,7 +242,7 @@
       if (old._ovHash !== newOvHash) { old._ovHash = newOvHash; toPut.push(old); }
     });
 
-    // Canales: solo los esenciales en 'main'; todos en 'rest'/'all'
+    // Canales esenciales (main) o todos (all)
     chItems.filter(c => essentialKeys.has(c.entryKey)).forEach(c => {
       const old = existingMap.get(c.entryKey);
       if (!old) { c.addedAt = Date.now(); c.initial = !!first; toPut.push(c); added++; }
@@ -259,7 +251,6 @@
 
     if (toPut.length) await DB.putMany(toPut);
 
-    // Borrar los que ya no existen en las fuentes (solo en 'rest'/'all' para no borrar en 'main' antes de tener todos)
     if (!main) {
       const allKeys = new Set([...allEntriesMap.keys(), ...chItems.map(c => c.entryKey)]);
       const removed = existing.filter(i => !allKeys.has(i.entryKey)).map(i => i.id);
@@ -269,12 +260,9 @@
     const all = await DB.all();
     if (!all.length) throw new Error('EMPTY');
 
-    // Imágenes
     let urls;
     if (main) {
-      // Solo las esenciales de los entryKeys esenciales
       const essentialRaws = all.filter(r => essentialKeys.has(r.entryKey));
-      // Reesencializar: no todas las imágenes, solo pósters + backdrop/logo del hero
       urls = essentialImageUrls(essentialRaws, catalog, overrides);
     } else {
       urls = urlsOf(all, overrides, true);
@@ -296,46 +284,12 @@
     return { added, updated, failed, fetched: totalFetch, newImgs };
   }
 
-  /* URLs esenciales para la fase 'main': pósters + backdrop/logo solo del hero */
-  function essentialImageUrls(raws, catalog, overrides) {
-    const urls = new Set();
-    const byEntry = new Map();
-    raws.forEach(raw => { const e = TMDB.effective(raw, overrides); byEntry.set(e.entryKey, e); });
-    const add = (e, fields) => { if (e) fields.forEach(f => e[f] && urls.add(e[f])); };
-
-    // Hero: poster + backdrop + logo
-    catalog.hero.forEach(en => {
-      const e = byEntry.get(en.entryKey);
-      add(e, ['poster', 'backdrop', 'logo']);
-    });
-
-    // Todo lo demás: solo póster
-    raws.forEach(raw => {
-      const e = TMDB.effective(raw, overrides);
-      if (e.poster) urls.add(e.poster);
-    });
-
-    return urls;
-  }
-
-    async function runRest({ onProgress = () => {} } = {}) {
-    onProgress('Preparando…', 0);
-    console.log('[runRest] INICIO');
-    let catalog, overrides, chItems, proximamente, categoryMap, srcHash;
-    try {
-      ({ catalog, overrides, chItems, proximamente, categoryMap, srcHash } = await readSources());
-    } catch (e) {
-      console.warn('[runRest] readSources falló:', e);
-      onProgress('Listo', 100);
-      return { ok: false, added: 0, updated: 0, failed: 0, fetched: 0, newImgs: 0 };
-    }
+  async function runRest({ onProgress = () => {}, onRender = () => {} } = {}) {
+    onProgress('Preparando segundo plano…', 0);
+    const { catalog, overrides, chItems, proximamente, categoryMap, srcHash } = await readSources();
     const savedGenres = await DB.get('genres');
-    let genres = savedGenres && Object.keys(savedGenres).length ? savedGenres : {};
-    if (!Object.keys(genres).length) {
-      try { genres = await TMDB.fetchGenres(); } catch (e) { console.warn('[runRest] fetchGenres falló:', e); }
-    }
+    const genres = savedGenres && Object.keys(savedGenres).length ? savedGenres : await TMDB.fetchGenres();
 
-    // Consultar TMDB para TODOS los entryKeys (los existentes se reutilizan)
     const allEntriesMap = new Map();
     [...catalog.hero, ...catalog.rows.flatMap(r => r.items), ...(catalog.library || []), ...proximamente.items]
       .forEach(e => { if (!allEntriesMap.has(e.entryKey)) allEntriesMap.set(e.entryKey, e); });
@@ -344,23 +298,18 @@
     const existing = await DB.all();
     const existingMap = new Map(existing.map(i => [i.entryKey, i]));
 
-    // ¿Qué falta por consultar? Los que no están en DB o cuyo override cambió
-    const toFetch = [];
-    list.forEach(e => {
-      const old = existingMap.get(e.entryKey);
-      if (!old) { toFetch.push(e); return; }
-      const ovKey = e.imdb || (e.tmdb ? `${e.type}:${e.tmdb}` : e.entryKey);
-      const newOvHash = shortHash(overrides[ovKey] || {});
-      const prevOvHash = old._ovHash || '';
-      if (prevOvHash !== newOvHash) toFetch.push(e);
-    });
+    // Opción B: consultar TMDB solo los que faltan o cuyo override cambió
+    const toFetch = needFetchKeys(list, overrides, existingMap);
 
     let done = 0, added = 0, updated = 0, failed = 0;
     const toPut = [], toDel = [];
     const totalFetch = toFetch.length;
 
-    onProgress(totalFetch ? `Consultando catálogo… 0/${totalFetch}` : 'Catálogo al día', 5);
     if (totalFetch > 0) {
+      onProgress(`Consultando catálogo… 0/${totalFetch}`, 2);
+      // En grupos: cada X items se llama onRender para actualizar en vivo
+      const GROUP = 10;
+      let processed = 0;
       await pool(toFetch, C.CONCURRENCY, async e => {
         try {
           const n = await TMDB.fetchItem(e, genres, { seasons: true });
@@ -379,40 +328,48 @@
           failed++;
         }
         done++;
-        onProgress(`Consultando catálogo… ${done}/${totalFetch}`, 5 + 40 * done / Math.max(totalFetch, 1));
+        processed++;
+        onProgress(`Consultando catálogo… ${done}/${totalFetch}`, 2 + 28 * done / Math.max(totalFetch, 1));
+        // Emitir render en vivo cada GROUP items (o al final)
+        if (processed % GROUP === 0 && toPut.length) {
+          await DB.putMany(toPut); toPut.length = 0;
+          onRender();
+        }
       });
+      if (toPut.length) await DB.putMany(toPut);
+      onRender();
     }
 
     // _ovHash en existentes
+    const toPut2 = [];
     list.forEach(e => {
       const old = existingMap.get(e.entryKey);
       if (!old) return;
       const ovKey = e.imdb || (e.tmdb ? `${e.type}:${e.tmdb}` : e.entryKey);
       const newOvHash = shortHash(overrides[ovKey] || {});
-      if (old._ovHash !== newOvHash) { old._ovHash = newOvHash; toPut.push(old); }
+      if (old._ovHash !== newOvHash) { old._ovHash = newOvHash; toPut2.push(old); }
     });
 
     // Canales (todos)
     chItems.forEach(c => {
       const old = existingMap.get(c.entryKey);
-      if (!old) { c.addedAt = Date.now(); c.initial = false; toPut.push(c); added++; }
-      else if (old.hash !== c.hash) { c.addedAt = old.addedAt; c.initial = old.initial; toPut.push(c); updated++; }
+      if (!old) { c.addedAt = Date.now(); c.initial = false; toPut2.push(c); added++; }
+      else if (old.hash !== c.hash) { c.addedAt = old.addedAt; c.initial = old.initial; toPut2.push(c); updated++; }
     });
 
-    // Limpieza: los que ya no existen en las fuentes
     const allKeys = new Set([...allEntriesMap.keys(), ...chItems.map(c => c.entryKey)]);
     const removed = existing.filter(i => !allKeys.has(i.entryKey)).map(i => i.id);
 
-    if (toPut.length) await DB.putMany(toPut);
+    if (toPut2.length) await DB.putMany(toPut2);
     if (removed.length || toDel.length) await DB.del([...removed, ...toDel]);
 
     // Temporadas pendientes
     let items = await DB.all();
     const pending = items.filter(i => i.type === 'tv' && i.seasonsPending);
-    const w1 = pending.length ? 40 : 0;
+    const w1 = 30;
     let ok = true; done = 0;
     if (pending.length) {
-      onProgress('Descargando temporadas…', 0);
+      onProgress('Descargando temporadas…', 30);
       await pool(pending, 2, async it => {
         try {
           const sd = await TMDB.fetchSeasons(it.tmdb, (it.seasonNums || []).map(n => ({ season_number: n, episode_count: 1 })));
@@ -423,15 +380,19 @@
           ok = false;
         }
         done++;
-        onProgress('Descargando temporadas…', w1 * done / pending.length);
+        onProgress('Descargando temporadas…', 30 + w1 * done / Math.max(pending.length, 1));
+        if (done % 10 === 0) onRender();
       });
     }
 
-    // Imágenes (todas)
+    // Imágenes restantes
     items = await DB.all();
     const urls = urlsOf(items, overrides, true);
-    onProgress('Guardando imágenes…', w1);
-    const newImgs = await cacheImages([...urls], (d, t) => onProgress('Guardando imágenes…', w1 + (100 - w1) * d / Math.max(t, 1)), true);
+    onProgress('Guardando imágenes…', 60);
+    const newImgs = await cacheImages([...urls], (d, t) => {
+      onProgress('Guardando imágenes…', 60 + 40 * d / Math.max(t, 1));
+    }, true);
+    onRender();
 
     await DB.set('catalog', catalog);
     await DB.set('overrides', overrides);
