@@ -335,7 +335,7 @@
         batch = [];
         onRender();
       };
-      await pool(toFetch, C.CONCURRENCY, async e => {
+            await pool(toFetch, C.CONCURRENCY, async e => {
         try {
           const n = await TMDB.fetchItem(e, genres, { seasons: true });
           if (!n) { failed++; return; }
@@ -362,10 +362,6 @@
         onProgress(`Consultando catálogo… ${done}/${totalFetch}`, 2 + 28 * done / Math.max(totalFetch, 1));
       });
       await flush(true);
-    }
-      });
-      if (toPut.length) await DB.putMany(toPut);
-      onRender();
     }
 
     // _ovHash en existentes
