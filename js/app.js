@@ -1159,10 +1159,9 @@
     el.classList.add('off');
     setTimeout(() => { el.hidden = true; el.classList.remove('off'); }, 450);
   }
-    async function startRest() {
+      async function startRest() {
     if (S.bg || S.syncing || !navigator.onLine) return;
     S.bg = true; showBg(0);
-    // [FIX] onRender: actualizar en vivo mientras el segundo plano avanza
     let renderPending = false;
     const onRender = async () => {
       if (renderPending) return;
@@ -1170,9 +1169,7 @@
       try {
         await loadLocal();
         const n = parse().name;
-        if (n !== 'play' && n !== 't') {
-          render(true);
-        }
+        if (n !== 'play' && n !== 't') render(true);
       } catch (e) {}
       renderPending = false;
     };
